@@ -3,12 +3,37 @@
 A [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) formátumot követi. **Két verziószám van, és nem ugyanazt
 jelentik:** a repó `VERSION` fájlját a pre-commit hook lépteti minden commitnál (nyomkövetéshez), a **firmware
 verziója** viszont a `FW_VERSION` (`src/config.h`) — ez látszik a soros naplóban és a setup-oldalon, és **csak akkor
-lép**, ha a vason futó viselkedés változik. `0.1.0` → `0.2.0` (2026-09-23, a bootloop-javítás) → **`0.2.1`** (2026-09-24).
+lép**, ha a vason futó viselkedés változik. `0.1.0` → `0.2.0` (2026-09-23, a bootloop-javítás) → `0.2.1` (2026-09-24) → **`0.3.0`** (2026-12-24).
 
 Az alábbi dátumozott bejegyzések a fejlesztés menetét rögzítik.
 
 **Olvasási kulcs:** `[vason mérve]` = a dongle-on futott és megnéztük; `[forrásból]` = hivatalos kód/doksi alapján,
 hardveren még nem igazolt. A méréseket a belső tervdokumentáció részletezi.
+
+---
+
+## [0.3.0] – 2026-12-24
+
+### Hozzáadva
+- **A következő kötelező belépésig hátralévő napok** (RM-3196) a kijelzőn és a setup-oldalon, Claude OAuth profilnál.
+  A határidő a **refresh token lejárata** (nem az access tokené, azt az eszköz magától frissíti). `[forrásból]`
+  - Dongle: a jobb felső sarok eddigi két fázisa (IP, állapot) mellé harmadik: `RE-LOGIN 17d`. CYD: a láblécben az IP
+    és a profilszámláló között (állva egy sorral feljebb). Szín: ≤ 7 nap sárga, ≤ 2 nap vagy lejárt piros.
+    `[forrásból]` — a CYD elrendezése host-renderen ellenőrizve, a vason még nem.
+  - Pontos idő (NTP) nélkül vagy ismeretlen lejáratnál `RE-LOGIN ?` szürkén — nem írunk ki kitalált számot, és 0-t sem.
+    24 órán belül `0d`, lejártan `RE-LOGIN NOW`. A napok lefelé kerekítve (17,9 nap = 17).
+  - Setup-oldal: a profil-táblában `re-login in 17 d (dátum)`; a napokat az eszköz órája számolja, így ugyanaz a szám,
+    mint a kijelzőn. `/api/config`: `rtExpiresAt`, `reloginDays` (null = ismeretlen), `reloginExpired`.
+- A token-válaszból a `refresh_token_expires_in` mezőt is beolvassuk, és az abszolút lejáratot profilonként NVS-ben
+  tároljuk (`c<N>rte`, egy `u32`); login- és refresh-úton is frissül. **A mezőnév `[forrásból]`**, a vason még mérendő.
+  A régebbi firmware-rel belépett profilnál a lejárat a következő frissítésig ismeretlen (`?`).
+- Egyszeri mérő-napló: `OAUTH_DIAG_TOKEN_KEYS=1` build-flaggel a token-válasz **kulcsait** és típusát írja ki,
+  értékek nélkül (csak a nem titkos egész mezők értéke látszik). Alapból ki van kapcsolva.
+
+### Nyitott kérdés (mérendő)
+- **Gördülés:** a refresh token lejárata minden sikeres frissítéskor előre csúszik, vagy fix ablak, amit csak az
+  interaktív belépés állít vissza? Ettől függ, mit jelent a szám. A napló minden refresh után kiírja:
+  `[oauth] profil N refresh-lejarat: elotte X, most Y (ELORE CSUSZOTT | valtozatlan | ...)`. `[forrásból]`
 
 ---
 

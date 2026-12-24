@@ -1,7 +1,7 @@
 // Forditasi ideju allandok. Titok NEM lehet itt (spec 6., 19.).
 #pragma once
 
-#define FW_VERSION "0.2.1"
+#define FW_VERSION "0.3.0"
 
 // --- Lapka-valasztas: a platformio.ini env-je adja (-DBOARD_CYD). A kijelzo SPI-pinjei ott vannak (TFT_eSPI). ---
 #if defined(BOARD_CYD)
@@ -77,6 +77,13 @@ enum class ClaudeTransport : uint8_t {
 #define OAUTH_CLIENT_ID      "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 #define OAUTH_SCOPES         "user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload user:plugins"
 #define OAUTH_REFRESH_MARGIN_S   300     // 5 perccel lejarat elott (a Claude Code isOAuthTokenExpired-je, tervdoksi 2.8)
+// Kotelezo ujra-belepes (a refresh token lejarata, RM-3196): a kijelzo ennyi hatralevo napnal sarga / piros.
+#define RELOGIN_WARN_DAYS        7
+#define RELOGIN_ALERT_DAYS       2
+// Egyszeri meres (RM-3196): 1 = a token-valasz KULCSAI (ertek nelkul) a soros naplora. Alapbol KI; csak a meres-flashhez.
+#ifndef OAUTH_DIAG_TOKEN_KEYS
+#define OAUTH_DIAG_TOKEN_KEYS    0
+#endif
 #define OAUTH_REFRESH_RETRY_S    120     // atmeneti frissitesi hiba utan
 #define OAUTH_LOGIN_TTL_MS       900000  // fuggoben levo login (verifier/state vagy eszkozkod) elettartama (az OpenAI kodja 15 perc)
 #define PROVIDER_ACCESS_DEFAULT_TTL_S 3600  // ha a token-valasz nem ad expires_in-t

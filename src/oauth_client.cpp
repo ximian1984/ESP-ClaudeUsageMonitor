@@ -98,6 +98,17 @@ static OAuthTokens postToken(const String &bodyJson) {
     r.error = "parse";
     return r;
   }
+#if OAUTH_DIAG_TOKEN_KEYS
+  // EGYSZERI MERES (RM-3196): a token-valasz KULCSAI es a tipusuk, ERTEK NELKUL. A tokenek erteke soha nem kerul ki;
+  // csak a nem-titkos egesz mezok (pl. *_expires_in) erteke latszik, mert a GORDULES-meres ehhez kell.
+  // Bekapcsolas: PLATFORMIO_BUILD_FLAGS="-DOAUTH_DIAG_TOKEN_KEYS=1" pio run -e <env> -t upload
+  for (JsonPair kv : doc.as<JsonObject>()) {
+    JsonVariantConst v = kv.value();
+    if (v.is<uint32_t>()) Serial.printf("[oauth-diag] kulcs %s: egesz = %u\n", kv.key().c_str(), (unsigned)v.as<uint32_t>());
+    else if (v.is<const char *>()) Serial.printf("[oauth-diag] kulcs %s: szoveg (%u kar., ertek nincs logolva)\n", kv.key().c_str(), (unsigned)strlen(v.as<const char *>()));
+    else Serial.printf("[oauth-diag] kulcs %s: egyeb tipus (ertek nincs logolva)\n", kv.key().c_str());
+  }
+#endif
   if (!doc["access_token"].is<const char *>()) {
     r.error = "no access_token";
     return r;
@@ -107,8 +118,10 @@ static OAuthTokens postToken(const String &bodyJson) {
   if (doc["refresh_token"].is<const char *>()) r.refresh = doc["refresh_token"].as<const char *>();
   if (doc["expires_in"].is<uint32_t>()) r.expiresIn = doc["expires_in"].as<uint32_t>();
   if (doc["scope"].is<const char *>()) r.scope = doc["scope"].as<const char *>();
-  Serial.printf("[oauth] token OK, expires_in=%u, rotalt refresh=%s\n", (unsigned)r.expiresIn,
-                r.refresh.isEmpty() ? "nem" : "igen");
+  // ⚠ [forrasbol] mezonev; a fenti OAUTH_DIAG_TOKEN_KEYS meres igazolja. Nem titok (egy elettartam masodpercben).
+  if (doc["refresh_token_expires_in"].is<uint32_t>()) r.rtExpiresIn = doc["refresh_token_expires_in"].as<uint32_t>();
+  Serial.printf("[oauth] token OK, expires_in=%u, refresh_token_expires_in=%u, rotalt refresh=%s\n", (unsigned)r.expiresIn,
+                (unsigned)r.rtExpiresIn, r.refresh.isEmpty() ? "nem" : "igen");
   return r;
 }
 

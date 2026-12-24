@@ -100,6 +100,14 @@ static FetchError ensureProviderToken(int idx, const ClaudeProfile &c, String &o
   return FetchError::None;
 }
 
+// GORDULES-meres (RM-3196): csuszik-e a refresh token lejarata minden frissiteskor, vagy fix ablak? Ket egymas utani
+// refresh soranak osszevetese donti el. Nem titok: ket idopont. A "regi" = a profil eddigi erteke (0 = ismeretlen).
+static void logRelogin(int idx, uint32_t prevRte, uint32_t newRte) {
+  Serial.printf("[oauth] profil %d refresh-lejarat: elotte %lu, most %lu (%s)\n", idx, (unsigned long)prevRte,
+                (unsigned long)newRte, !newRte ? "a valasz nem adta" : !prevRte ? "elso ertek" :
+                newRte > prevRte ? "ELORE CSUSZOTT" : newRte == prevRte ? "valtozatlan" : "korabbra kerult");
+}
+
 static FetchError ensureOAuthToken(int idx, const ClaudeProfile &c, String &outAccess) {
   outAccess = c.auth;
   if (providerUsesRamAccess((ClaudeTransport)c.transport)) return ensureProviderToken(idx, c, outAccess, false);
@@ -119,8 +127,11 @@ static FetchError ensureOAuthToken(int idx, const ClaudeProfile &c, String &outA
     return haveAccess && !expiring ? FetchError::None : FetchError::RefreshFailed;
   }
   uint32_t newExpiry = t.expiresIn ? (uint32_t)(nowEpoch + t.expiresIn) : 0;
+  uint32_t rte = TimeManager::expiryFrom(t.rtExpiresIn, timeManager.synced(), nowEpoch);
   // ELOSZOR perzisztal (a rotalt refresh tokennel egyutt), csak utana hasznaljuk.
-  configManager.saveOAuthTokens(idx, c.editSeq, t.access.c_str(), t.refresh.c_str(), newExpiry, t.scope.c_str());
+  configManager.saveOAuthTokens(idx, c.editSeq, t.access.c_str(), t.refresh.c_str(), newExpiry, t.scope.c_str(), rte,
+                                false);
+  logRelogin(idx, c.rtExpiresAt, rte);
   outAccess = t.access;
   return FetchError::None;
 }
@@ -237,7 +248,10 @@ void RefreshScheduler::run() {
           OAuthTokens t = oauthRefresh(c.refresh, c.scope);
           if (t.ok) {
             uint32_t exp = t.expiresIn ? (uint32_t)(timeManager.now() + t.expiresIn) : 0;
-            configManager.saveOAuthTokens(pick, c.editSeq, t.access.c_str(), t.refresh.c_str(), exp, t.scope.c_str());
+            uint32_t rte = TimeManager::expiryFrom(t.rtExpiresIn, timeManager.synced(), timeManager.now());
+            configManager.saveOAuthTokens(pick, c.editSeq, t.access.c_str(), t.refresh.c_str(), exp, t.scope.c_str(),
+                                          rte, false);
+            logRelogin(pick, c.rtExpiresAt, rte);
             resp = fetchUsage(ClaudeTransport::OAuth, c.orgId, t.access.c_str());
             _fetchCount++;
           } else if (t.invalidGrant) {

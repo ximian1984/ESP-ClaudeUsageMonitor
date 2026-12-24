@@ -220,7 +220,9 @@ function renderClaude(st){
   for(const c of cfg.claude){const tr=document.createElement('tr');
     const s=(st||[]).find(x=>x.idx===c.idx);
     const authState=c.transport==='web-session'?(c.hasAuth?'set':'missing'):(c.hasRefresh?(c.transport==='oauth'&&c.expiresAt?'token, exp '+new Date(c.expiresAt*1000).toLocaleTimeString():'logged in'):'NOT LOGGED IN');
-    cell(tr,c.name);cell(tr,c.transport);cell(tr,c.orgId||'-');cell(tr,c.enabled?'yes':'no');cell(tr,authState);
+    // Kotelezo ujra-belepes (RM-3196): a napokat az eszkoz szamolja (= a kijelzo szama); null = ismeretlen, nem 0.
+    const relogin=!('reloginDays' in c)?'':c.reloginExpired?' / RE-LOGIN NOW':c.reloginDays===null?' / re-login: ?':' / re-login in '+c.reloginDays+' d ('+new Date(c.rtExpiresAt*1000).toLocaleDateString()+')';
+    cell(tr,c.name);cell(tr,c.transport);cell(tr,c.orgId||'-');cell(tr,c.enabled?'yes':'no');cell(tr,authState+relogin);
     cell(tr,s?(s.hasData?s.lastOkAgoS+' s ago':'-')+(s.lastError?' / '+s.lastError+(s.httpStatus?' '+s.httpStatus:''):''):'-');
     const td=cell(tr,'');
     btn(td,'Edit',()=>editClaude(c));

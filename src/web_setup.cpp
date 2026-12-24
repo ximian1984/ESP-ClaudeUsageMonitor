@@ -190,6 +190,18 @@ static void handleConfig() {
     o["hasAuth"] = p.auth[0] != '\0';       // access token / sessionKey — az ertek SOHA
     o["hasRefresh"] = p.refresh[0] != '\0';  // OAuth refresh token — az ertek SOHA
     o["expiresAt"] = (long)p.expiresAt;
+    // Kotelezo ujra-belepes (RM-3196): a napokat az ESZKOZ oraja szamolja (ugyanaz a szam, mint a kijelzon);
+    // null = ismeretlen (nincs pontos ido / a szerver nem adta / nem Claude OAuth).
+    if (p.transport == (uint8_t)ClaudeTransport::OAuth && p.refresh[0]) {
+      o["rtExpiresAt"] = (long)p.rtExpiresAt;
+      int d = TimeManager::reloginDaysLeft(p.rtExpiresAt, timeManager.synced(), timeManager.now());
+      if (d == TimeManager::RELOGIN_UNKNOWN) {
+        o["reloginDays"] = nullptr;
+      } else {
+        o["reloginDays"] = d == TimeManager::RELOGIN_EXPIRED ? 0 : d;
+        o["reloginExpired"] = d == TimeManager::RELOGIN_EXPIRED;
+      }
+    }
   }
   doc["rotationSec"] = cfg.rotationSec;
   doc["refreshSec"] = cfg.refreshSec;
@@ -300,6 +312,7 @@ static void handleClaudeSave() {
   if (transportChanged) {  // masik ut -> a regi titkok ervenytelenek
     p.auth[0] = p.refresh[0] = p.scope[0] = '\0';
     p.expiresAt = 0;
+    p.rtExpiresAt = 0;
   }
   p.transport = (uint8_t)transport;
 
@@ -347,7 +360,10 @@ static bool storeLoginTokens(const ProviderTokens &t, String &err) {
   ClaudeTransport tr = g_login.transport;
   if (tr == ClaudeTransport::OAuth) {
     uint32_t exp = t.expiresIn ? (uint32_t)(timeManager.now() + t.expiresIn) : 0;
-    if (!configManager.saveOAuthTokens(idx, g_login.editSeq, t.access.c_str(), t.refresh.c_str(), exp, t.scope.c_str())) {
+    // A kotelezo ujra-belepes hatarideje (RM-3196): uj belepes -> uj refresh token, ezert a 0 (nem adta) is felulir.
+    uint32_t rte = TimeManager::expiryFrom(t.rtExpiresIn, timeManager.synced(), timeManager.now());
+    if (!configManager.saveOAuthTokens(idx, g_login.editSeq, t.access.c_str(), t.refresh.c_str(), exp, t.scope.c_str(),
+                                       rte, true)) {
       err = "profile changed during login, try again";
       return false;
     }
@@ -632,6 +648,7 @@ static void buildExport(bool secrets, JsonDocument &doc) {
       o["refresh"] = c.refresh;
       o["scope"] = c.scope;
       o["expiresAt"] = c.expiresAt;
+      o["rtExpiresAt"] = c.rtExpiresAt;
     }
   }
   doc["rotationSec"] = cfg->rotationSec;
@@ -781,6 +798,7 @@ static void handleImport() {
       strlcpy(c.refresh, r, sizeof(c.refresh));
       strlcpy(c.scope, sc, sizeof(c.scope));
       c.expiresAt = o["expiresAt"] | (uint32_t)0;
+      c.rtExpiresAt = o["rtExpiresAt"] | (uint32_t)0;
     } else {
       for (const ClaudeProfile &old : cur->claude)  // nincs a fajlban: a meglevo tokenek maradnak (nev + forras)
         if (old.used && old.transport == c.transport && strcmp(old.name, c.name) == 0) {
@@ -788,6 +806,7 @@ static void handleImport() {
           strlcpy(c.refresh, old.refresh, sizeof(c.refresh));
           strlcpy(c.scope, old.scope, sizeof(c.scope));
           c.expiresAt = old.expiresAt;
+          c.rtExpiresAt = old.rtExpiresAt;
         }
     }
     ci++;

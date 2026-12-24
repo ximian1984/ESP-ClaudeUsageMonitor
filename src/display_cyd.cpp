@@ -77,6 +77,8 @@ struct Frame {
   int slot = 0;   // hanyadik a rotacioban (0..count-1)
   int count = 0;  // hany profil forog
   char name[CLAUDE_NAME_MAX + 1] = "";
+  bool hasRelogin = false;  // Claude OAuth profil: kotelezo ujra-belepes napjai a lablecben (RM-3196)
+  uint32_t rtExpiresAt = 0;
 };
 
 struct Model {
@@ -264,9 +266,27 @@ static void drawHeader(const Model &m, const String &right, uint16_t rightColor,
   fillRectS(0, 29, W, 1, TFT_DARKGREY);
 }
 
+// Ismeretlen: szurke (nem hazudunk szamot); lejart vagy <= RELOGIN_ALERT_DAYS: piros; <= RELOGIN_WARN_DAYS: sarga.
+static uint16_t reloginColor(int d) {
+  if (d == TimeManager::RELOGIN_UNKNOWN) return TFT_DARKGREY;
+  if (d == TimeManager::RELOGIN_EXPIRED || d <= RELOGIN_ALERT_DAYS) return TFT_RED;
+  return d <= RELOGIN_WARN_DAYS ? TFT_YELLOW : TFT_LIGHTGREY;
+}
+
+// Lablec: balra az IP, jobbra a rotacio-szamlalo ("1/3"), kozottuk jobbra igazitva a kotelezo ujra-belepesig hatralevo
+// napok ("RE-LOGIN 17d", RM-3196). Ha fekve nem ferne az IP melle, egy sorral feljebb kerul; allva mindig ott van.
 static void drawFooter(const Model &m) {
-  if (m.sta) text("http://" + m.ip, 6, H - 17, TFT_DARKGREY, 2);
-  if (m.f.count > 1) text(String(m.f.slot + 1) + "/" + String(m.f.count), R, H - 17, TFT_DARKGREY, 2, TR_DATUM);
+  int fy = H - 17;
+  if (m.sta) text("http://" + m.ip, 6, fy, TFT_DARKGREY, 2);
+  String cnt = m.f.count > 1 ? String(m.f.slot + 1) + "/" + String(m.f.count) : String();
+  if (cnt.length()) text(cnt, R, fy, TFT_DARKGREY, 2, TR_DATUM);
+  if (!m.f.hasRelogin) return;
+  int d = TimeManager::reloginDaysLeft(m.f.rtExpiresAt, m.synced, m.now);
+  String rl = TimeManager::reloginText(m.f.rtExpiresAt, m.synced, m.now);
+  int rx = cnt.length() ? R - band.textWidth(cnt, 2) - 12 : R;
+  int left = m.sta ? 6 + band.textWidth("http://" + m.ip, 2) + 12 : 6;
+  if (rx - band.textWidth(rl, 2) >= left) text(rl, rx, fy, reloginColor(d), 2, TR_DATUM);
+  else text(rl, R, fy - 18, reloginColor(d), 2, TR_DATUM);
 }
 
 // A reset sora (y .. y+26): a visszaszamlalas nagy (4-es), a datum kicsi, jobbra: "RST  02:17:32     @09.20 00:02".
@@ -547,6 +567,8 @@ static void setProfileFrame(const ClaudeBrief &b, int slot, int count) {
   g_frame.slot = slot;
   g_frame.count = count;
   strlcpy(g_frame.name, b.name[slot], sizeof(g_frame.name));
+  g_frame.hasRelogin = b.hasRelogin[slot];
+  g_frame.rtExpiresAt = b.rtExpiresAt[slot];
 }
 
 static void setFrame(Screen s) {

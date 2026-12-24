@@ -66,6 +66,7 @@ void ConfigManager::load() {
     p.getString(key('c', i, "rt").c_str(), c.refresh, sizeof(c.refresh));
     p.getString(key('c', i, "sc").c_str(), c.scope, sizeof(c.scope));
     c.expiresAt = p.getUInt(key('c', i, "exp").c_str(), 0);
+    c.rtExpiresAt = p.getUInt(key('c', i, "rte").c_str(), 0);  // RM-3196; regi NVS-ben nincs -> 0 (ismeretlen)
     c.editSeq = ++_editCounter;
   }
   _cfg.rotationSec = constrain(p.getUChar("rot", ROTATION_DEFAULT_S), ROTATION_MIN_S, ROTATION_MAX_S);
@@ -160,8 +161,9 @@ void ConfigManager::writeClaude(int i) {
     p.putString(key('c', i, "rt").c_str(), c.refresh);
     p.putString(key('c', i, "sc").c_str(), c.scope);
     p.putUInt(key('c', i, "exp").c_str(), c.expiresAt);
+    p.putUInt(key('c', i, "rte").c_str(), c.rtExpiresAt);
   } else {
-    for (const char *f : {"used", "en", "tr", "name", "org", "auth", "rt", "sc", "exp"}) p.remove(key('c', i, f).c_str());
+    for (const char *f : {"used", "en", "tr", "name", "org", "auth", "rt", "sc", "exp", "rte"}) p.remove(key('c', i, f).c_str());
   }
   p.end();
 }
@@ -270,6 +272,8 @@ ClaudeBrief ConfigManager::brief() {
     if (!c.used || !c.enabled) continue;
     b.idx[b.count] = i;
     strlcpy(b.name[b.count], c.name, sizeof(b.name[0]));
+    b.hasRelogin[b.count] = c.transport == (uint8_t)ClaudeTransport::OAuth && c.refresh[0];
+    b.rtExpiresAt[b.count] = c.rtExpiresAt;
     b.count++;
   }
   return b;
@@ -303,7 +307,7 @@ bool ConfigManager::saveProviderLogin(int idx, uint32_t editSeq, const char *ref
 }
 
 bool ConfigManager::saveOAuthTokens(int idx, uint32_t editSeq, const char *access, const char *refreshTok,
-                                    uint32_t expiresAt, const char *scope) {
+                                    uint32_t expiresAt, const char *scope, uint32_t rtExpiresAt, bool freshLogin) {
   if (idx < 0 || idx >= MAX_CLAUDE_PROFILES || !access || !access[0]) return false;
   Lock l(_mtx);
   ClaudeProfile &c = _cfg.claude[idx];
@@ -320,6 +324,11 @@ bool ConfigManager::saveOAuthTokens(int idx, uint32_t editSeq, const char *acces
   if (ok) strlcpy(c.auth, access, sizeof(c.auth));
   p.putUInt(key('c', idx, "exp").c_str(), expiresAt);
   c.expiresAt = expiresAt;
+  // Csak valtozaskor ir (az NVS-kopas miatt): fix ablaknal refreshkor ugyanaz jon vissza.
+  if (ok && (rtExpiresAt || freshLogin) && rtExpiresAt != c.rtExpiresAt) {
+    p.putUInt(key('c', idx, "rte").c_str(), rtExpiresAt);
+    c.rtExpiresAt = rtExpiresAt;
+  }
   if (scope && scope[0]) {
     p.putString(key('c', idx, "sc").c_str(), scope);
     strlcpy(c.scope, scope, sizeof(c.scope));

@@ -52,5 +52,29 @@ int main(){
   CHECK(!TimeManager::validPosixTz(nullptr));
   CHECK(TimeManager::resetText(1789579157+6*86400, true, 1789579157-(3600*23+59*60+59)).length()<=26);  // 160 px
   CHECK(TimeManager::resetText(1789579157+30*86400, true, 1789579157).length()<=26);  // 2 jegyu nap
+  // RM-3196: kotelezo ujra-belepesig hatralevo napok (refresh token lejarata). N = 2027-01-11T00:00:00Z.
+  {
+    const time_t N=1799625600, D=86400;
+    CHECK(TimeManager::reloginDaysLeft(N, true, N-17*D)==17);          // pontosan 17 nap
+    CHECK(TimeManager::reloginDaysLeft(N, true, N-17*D-1)==17);        // 17 nap + 1 s: lefele kerekit
+    CHECK(TimeManager::reloginDaysLeft(N, true, N-18*D+1)==17);        // 17,99 nap: meg 17 (nem 18)
+    CHECK(TimeManager::reloginDaysLeft(N, true, N-D)==1);              // pontosan 24 ora: 1
+    CHECK(TimeManager::reloginDaysLeft(N, true, N-D+1)==0);            // 24 oran belul (ma lejar): 0
+    CHECK(TimeManager::reloginDaysLeft(N, true, N-1)==0);              // 1 s mulva: 0
+    CHECK(TimeManager::reloginDaysLeft(N, true, N)==TimeManager::RELOGIN_EXPIRED);    // most jart le
+    CHECK(TimeManager::reloginDaysLeft(N, true, N+5*D)==TimeManager::RELOGIN_EXPIRED); // mult
+    CHECK(TimeManager::reloginDaysLeft(N, false, N-17*D)==TimeManager::RELOGIN_UNKNOWN); // nincs pontos ido
+    CHECK(TimeManager::reloginDaysLeft(0, true, N)==TimeManager::RELOGIN_UNKNOWN);      // nincs ismert lejarat
+    CHECK(TimeManager::reloginDaysLeft(N, true, 0)==TimeManager::reloginDaysLeft(N, true, 0) && TimeManager::reloginDaysLeft(N, true, 0)>17000); // nagy kulonbseg, nincs tulcsordulas
+    CHECK(TimeManager::reloginText(N, true, N-17*D-3600)=="RE-LOGIN 17d");
+    CHECK(TimeManager::reloginText(N, true, N-60)=="RE-LOGIN 0d");
+    CHECK(TimeManager::reloginText(N, true, N+60)=="RE-LOGIN NOW");
+    CHECK(TimeManager::reloginText(N, false, N-60)=="RE-LOGIN ?");
+    CHECK(TimeManager::reloginText(0, true, N)=="RE-LOGIN ?");
+    CHECK(TimeManager::reloginText(N, true, N-400*D).length()<=13);   // 3 jegyu nap is kifer a dongle sarkaba
+    CHECK(TimeManager::expiryFrom(1468800, true, N)==(uint32_t)(N+1468800));
+    CHECK(TimeManager::expiryFrom(0, true, N)==0);                     // a valasz nem adta: ismeretlen, nem "most"
+    CHECK(TimeManager::expiryFrom(1468800, false, 1000)==0);           // NTP nelkul nincs hamis lejarat
+  }
   printf("fails=%d\n",fails); return fails;
 }

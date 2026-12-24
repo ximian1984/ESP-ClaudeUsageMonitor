@@ -36,6 +36,7 @@ struct ProviderTokens {
   String error;               // beszedes, titok nelkul
   String access, refresh, scope;
   uint32_t expiresIn = 0;
+  uint32_t rtExpiresIn = 0;   // refresh token elettartama (s); 0 = ismeretlen. Csak a Claude OAuth adja (RM-3196).
   String accountId;           // ChatGPT: id_token -> chatgpt_account_id
 };
 

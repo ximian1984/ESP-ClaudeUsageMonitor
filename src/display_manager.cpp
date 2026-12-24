@@ -19,8 +19,19 @@ static bool fbOk = false;
 
 static const int W = 160, H = 80;
 static const uint32_t REDRAW_MS = 200;
-static const uint32_t IP_PHASE_S = 3;  // felso sor jobb sarka: 3 s IP-cim, 3 s allapot (adat kora / hiba)
+static const uint32_t IP_PHASE_S = 3;  // felso sor jobb sarka: 3 s IP-cim, 3 s allapot (adat kora / hiba)[, 3 s re-login]
 static uint32_t g_staleMs = 2UL * CLAUDE_REFRESH_DEFAULT_S * 1000UL;  // a loop() a konfiguralt periodusbol frissiti
+
+// Kotelezo ujra-belepes (RM-3196) a rajzolt profilhoz; a loop() allitja a brief-bol, a drawProfile() elott.
+static bool g_rlHas = false;
+static uint32_t g_rlExp = 0;
+
+// Ismeretlen: szurke (nem hazudunk szamot); lejart vagy <= RELOGIN_ALERT_DAYS: piros; <= RELOGIN_WARN_DAYS: sarga.
+static uint16_t reloginColor(int d) {
+  if (d == TimeManager::RELOGIN_UNKNOWN) return TFT_DARKGREY;
+  if (d == TimeManager::RELOGIN_EXPIRED || d <= RELOGIN_ALERT_DAYS) return TFT_RED;
+  return d <= RELOGIN_WARN_DAYS ? TFT_YELLOW : TFT_LIGHTGREY;
+}
 
 // Font 1 = 6x8 GLCD, font 2 = 16 px (platformio.ini: LOAD_GLCD, LOAD_FONT2)
 static void text(const String &s, int x, int y, uint16_t color, uint8_t font = 1, uint8_t datum = TL_DATUM) {
@@ -184,10 +195,16 @@ void DisplayManager::drawProfile(int idx, const char *name) {
   // (projektgazda, 2026-09-17). Mert szelessegek (TFT_eSPI widtbl_f16 + 6 px/kar.): "192.168.100.111" 90 px,
   // "xiTech" 2-es betuvel 39 px, 12 szeles karakter 120 px -> hosszu nevnel az IP-fazisban a nev kisebb betuvel,
   // szukseg eseten csonkitva jelenik meg.
+  // RM-3196: Claude OAuth profilnal egy harmadik fazis is: "RE-LOGIN 17d" (kotelezo ujra-belepesig hatralevo napok).
   String ip = wifiManager.staConnected() ? wifiManager.ipString() : String();
-  bool ipPhase = ip.length() > 0 && (now / 1000) % (2 * IP_PHASE_S) < IP_PHASE_S;
-  if (ipPhase) {
-    int ipW = fb.textWidth(ip, 1);
+  int nPh = 1 + (ip.length() > 0) + g_rlHas;
+  int ph = (int)((now / 1000 / IP_PHASE_S) % nPh);  // sorrend: IP (ha van), allapot, re-login (ha van)
+  bool ipPhase = ip.length() > 0 && ph == 0;
+  bool rlPhase = g_rlHas && ph == nPh - 1;
+  if (ipPhase || rlPhase) {
+    int rd = TimeManager::reloginDaysLeft(g_rlExp, timeManager.synced(), timeManager.now());
+    String corner = ipPhase ? ip : TimeManager::reloginText(g_rlExp, timeManager.synced(), timeManager.now());
+    int ipW = fb.textWidth(corner, 1);
     if (fb.textWidth(name, 2) + 4 + ipW <= W) {
       text(name, 0, 0, TFT_CYAN, 2);
     } else {
@@ -195,7 +212,7 @@ void DisplayManager::drawProfile(int idx, const char *name) {
       while (n.length() && fb.textWidth(n, 1) + 4 + ipW > W) n.remove(n.length() - 1);
       text(n, 0, 4, TFT_CYAN, 1);
     }
-    text(ip, W, 0, TFT_LIGHTGREY, 1, TR_DATUM);
+    text(corner, W, 0, ipPhase ? TFT_LIGHTGREY : reloginColor(rd), 1, TR_DATUM);
   } else {
     text(name, 0, 0, TFT_CYAN, 2);
   }
@@ -226,7 +243,7 @@ void DisplayManager::drawProfile(int idx, const char *name) {
       text(age, W, 9, TFT_YELLOW, 1, TR_DATUM);  // hiba mellett is latszodjon az adat kora (spec 18.)
     }
   }
-  if (status.length() && !ipPhase) text(status, W, 0, sc, 1, TR_DATUM);
+  if (status.length() && !ipPhase && !rlPhase) text(status, W, 0, sc, 1, TR_DATUM);
 
   if (!u.hasData) {
     // Nincs friss adat, de van mentett reset-idopont: azt mutatjuk "waiting WiFi"/hiba helyett.
@@ -283,7 +300,11 @@ void DisplayManager::loop() {
     }
     int slot = _rotPos % (n + 1);
     if (slot == n) drawAp();
-    else drawProfile(b.idx[slot], b.name[slot]);
+    else {
+      g_rlHas = b.hasRelogin[slot];
+      g_rlExp = b.rtExpiresAt[slot];
+      drawProfile(b.idx[slot], b.name[slot]);
+    }
     push();
     return;
   }
@@ -301,6 +322,8 @@ void DisplayManager::loop() {
     _rotPos++;
   }
   int slot = _rotPos % n;
+  g_rlHas = b.hasRelogin[slot];
+  g_rlExp = b.rtExpiresAt[slot];
   drawProfile(b.idx[slot], b.name[slot]);
   push();
 }

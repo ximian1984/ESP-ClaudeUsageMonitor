@@ -79,6 +79,7 @@ static ProviderTokens fromClaude(const OAuthTokens &o) {
   r.access = o.access;
   r.refresh = o.refresh;
   r.expiresIn = o.expiresIn;
+  r.rtExpiresIn = o.rtExpiresIn;
   r.scope = o.scope;
   r.error = o.error;
   r.invalidGrant = o.invalidGrant;

@@ -82,6 +82,27 @@ String TimeManager::resetText(time_t resetAt, bool synced, time_t now) {
   return s;
 }
 
+int TimeManager::reloginDaysLeft(uint32_t rtExpiresAt, bool synced, time_t now) {
+  if (!synced || rtExpiresAt == 0) return RELOGIN_UNKNOWN;
+  long long secs = (long long)rtExpiresAt - (long long)now;
+  if (secs <= 0) return RELOGIN_EXPIRED;
+  return (int)(secs / 86400);  // lefele: 17,9 nap = 17 (inkabb kevesebbet mondjunk, mint tobbet)
+}
+
+String TimeManager::reloginText(uint32_t rtExpiresAt, bool synced, time_t now) {
+  int d = reloginDaysLeft(rtExpiresAt, synced, now);
+  if (d == RELOGIN_UNKNOWN) return "RE-LOGIN ?";
+  if (d == RELOGIN_EXPIRED) return "RE-LOGIN NOW";
+  char buf[24];
+  snprintf(buf, sizeof(buf), "RE-LOGIN %dd", d);
+  return buf;
+}
+
+uint32_t TimeManager::expiryFrom(uint32_t expiresIn, bool synced, time_t now) {
+  if (!expiresIn || !synced || now <= 0) return 0;
+  return (uint32_t)(now + (time_t)expiresIn);
+}
+
 String TimeManager::formatRemaining(long s) {
   if (s <= 0) return "--";
   char buf[16];

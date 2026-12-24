@@ -24,6 +24,8 @@ struct ClaudeProfile {
   char refresh[CLAUDE_REFRESH_MAX + 1] = "";  // TITOK — refresh token (rotalodhat, ld. saveOAuthTokens)
   char scope[CLAUDE_SCOPE_MAX + 1] = "";   // a legutobb kapott scope; ures = OAUTH_SCOPES
   uint32_t expiresAt = 0;                   // access token lejarata (UTC epoch); 0 = ismeretlen
+  // REFRESH token lejarata (UTC epoch) = a kotelezo ujra-belepes hatarideje (RM-3196); 0 = ismeretlen. NVS "rte".
+  uint32_t rtExpiresAt = 0;
   // Csak RAM, minden felhasznaloi mentesnel uj: a token-frissites NEM valtoztatja, igy egy automatikus
   // frissites nem nullazza a cache-t/utemezest, es kesobbi mentes utan az elavult frissites nem ir felul.
   uint32_t editSeq = 0;
@@ -47,6 +49,9 @@ struct ClaudeBrief {
   uint8_t count = 0;
   uint8_t idx[MAX_CLAUDE_PROFILES];
   char name[MAX_CLAUDE_PROFILES][CLAUDE_NAME_MAX + 1];
+  // Kotelezo ujra-belepes (RM-3196): csak a Claude OAuth profilnal van ertelme (hasRelogin); 0 = ismeretlen. Nem titok.
+  bool hasRelogin[MAX_CLAUDE_PROFILES] = {};
+  uint32_t rtExpiresAt[MAX_CLAUDE_PROFILES] = {};
   uint8_t rotationSec = ROTATION_DEFAULT_S;
   uint16_t refreshSec = CLAUDE_REFRESH_DEFAULT_S;
   uint8_t displayRot = 0;
@@ -81,8 +86,10 @@ class ConfigManager {
   // Automatikus token-frissites eredmenye. Csak akkor ir, ha a profilt kozben a felhasznalo nem
   // modositotta (editSeq egyezik). A (rotalt) refresh tokent ELOSZOR irja NVS-be: ha a szerver rotalt,
   // aramszunet eseten se maradjunk hasznalhatatlan (regi) refresh tokennel.
+  // rtExpiresAt: a refresh token lejarata (0 = a valasz nem adta). freshLogin: interaktiv belepes — ott a 0 is ir
+  // (uj refresh token, a regi lejarat mar nem igaz); refreshkor a 0 a meglevo erteket hagyja.
   bool saveOAuthTokens(int idx, uint32_t editSeq, const char *access, const char *refreshTok, uint32_t expiresAt,
-                       const char *scope);
+                       const char *scope, uint32_t rtExpiresAt, bool freshLogin);
   // Uj szolgaltatok (Gemini/ChatGPT/Grok): az access token RAM-ban marad (token_cache), ide csak a refresh token,
   // az account-/project-ID (orgId; nullptr = marad) es a scope (nullptr/ures = marad) kerul.
   bool saveProviderLogin(int idx, uint32_t editSeq, const char *refreshTok, const char *orgId, const char *scope);

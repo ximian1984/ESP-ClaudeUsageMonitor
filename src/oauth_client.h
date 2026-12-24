@@ -14,6 +14,10 @@ struct OAuthTokens {
   String access;
   String refresh;    // ha a valasz nem ad ujat, a hivo a regit tartja meg (rotacio opcionalis)
   uint32_t expiresIn = 0;   // masodperc
+  // A REFRESH token elettartama masodpercben (0 = a valasz nem adta). Ez a kotelezo ujra-belepes hatarideje
+  // (a Claude Code ugyanebbol a valaszbol szamolja a claudeAiOauth.refreshTokenExpiresAt-et).
+  // ⚠ [forrasbol] a mezonev ("refresh_token_expires_in") es az, hogy refreshkor elore csuszik-e: [vason merendo].
+  uint32_t rtExpiresIn = 0;
   String scope;
   String error;      // hibaszoveg (naplohoz/kijelzohoz; titkot nem tartalmaz)
   bool invalidGrant = false;  // a refresh/login token vegleg ervenytelen -> ujra-belepes kell

@@ -26,6 +26,17 @@ class TimeManager {
   // A kijelzo reset-szovege, pl. "RST 02:17:32 @09.17 18:40" / "RST 3d04:12:33 09.24 09:00" (helyi idoben, mindig datummal, max. 26 karakter).
   static String resetText(time_t resetAt, bool synced, time_t now);
 
+  // Kotelezo ujra-belepes (refresh token lejarata, RM-3196). Hatralevo EGESZ napok, lefele kerekitve (24 oran belul 0).
+  // RELOGIN_UNKNOWN: nincs pontos ido vagy nincs ismert lejarat (0) — ilyenkor nem mondunk szamot.
+  // RELOGIN_EXPIRED: a lejarat elmult.
+  static const int RELOGIN_UNKNOWN = -1;
+  static const int RELOGIN_EXPIRED = -2;
+  static int reloginDaysLeft(uint32_t rtExpiresAt, bool synced, time_t now);
+  // A kijelzo cimkeje: "RE-LOGIN 17d" / "RE-LOGIN 0d" / "RE-LOGIN NOW" (lejart) / "RE-LOGIN ?" (ismeretlen).
+  static String reloginText(uint32_t rtExpiresAt, bool synced, time_t now);
+  // Abszolut lejarat a valasz elettartamabol: now + expiresIn; 0, ha a valasz nem adta vagy nincs pontos ido.
+  static uint32_t expiryFrom(uint32_t expiresIn, bool synced, time_t now);
+
   // ISO-8601 UTC idobelyeg -> epoch. Elfogad: "YYYY-MM-DDTHH:MM:SS[.fff](Z|+HH:MM|-HH:MM)".
   // Altalanos segedfuggveny; hogy a Claude-valasz ilyen formatumot hasznal-e, az ⚠ [feltarando].
   static bool parseIso8601(const char *s, time_t &out);

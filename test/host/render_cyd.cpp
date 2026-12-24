@@ -138,6 +138,16 @@ static void scenes(const std::string &dir) {
   g_lk = LastKnownResets();
   shot(dir, "1_ket_keret");
 
+  // 1b-1d) RM-3196: kotelezo ujra-belepesig hatralevo napok a lablecben (17 nap / 1 nap = piros / ismeretlen = szurke "?").
+  g_brief.hasRelogin[0] = true;
+  g_brief.rtExpiresAt[0] = time(nullptr) + 17 * 86400 + 5 * 3600;
+  shot(dir, "1b_relogin_17d");
+  g_brief.rtExpiresAt[0] = time(nullptr) + 30 * 3600;
+  shot(dir, "1c_relogin_1d");
+  g_brief.rtExpiresAt[0] = 0;
+  shot(dir, "1d_relogin_ismeretlen");
+  g_brief.hasRelogin[0] = false;
+
   // 2) Hiba regi adat felett: ERR 429 + "7m OLD", az adat szurke (stale).
   g_pu.lastError = FetchError::RateLimited;
   g_pu.lastHttpStatus = 429;
