@@ -21,13 +21,14 @@ hardveren még nem igazolt. A méréseket a belső tervdokumentáció részletez
     ablak**: a token-frissítés nem tolja ki, csak az *Authenticate* (újrabelépés) állítja vissza. `[vason mérve]`
   - Dongle: a jobb felső sarok eddigi két fázisa (IP, állapot) mellé harmadik: `RE-LOGIN 17d` (projektgazda,
     2026-12-24). CYD: a láblécben az IP és a profilszámláló között (állva egy sorral feljebb). Szín: ≤ 7 nap sárga,
-    ≤ 2 nap vagy lejárt piros. CYD: `[vason mérve]` (a firmware fut és számol; az elrendezés host-renderen
-    ellenőrizve). Dongle: `[forrásból]` — a dongle-on nem futott.
+    ≤ 2 nap vagy lejárt piros. CYD: `[vason mérve]` — a koordinátor az admin-jelszóval az `/api/screen`-ről
+    olvasta ki (.120), 2026-12-25: a kijelzőn `RE-LOGIN 28d`. Dongle (T-Dongle-S3): `[forrásból]` — azon a lapon nem futott.
   - Pontos idő (NTP) nélkül vagy ismeretlen lejáratnál `RE-LOGIN ?` szürkén — nem írunk ki kitalált számot, és 0-t sem.
     24 órán belül `0d`, lejártan `RE-LOGIN NOW`. A napok lefelé kerekítve (17,9 nap = 17).
   - Setup-oldal: a profil-táblában `re-login in 17 d (dátum)`; a napokat az eszköz órája számolja, így ugyanaz a szám,
-    mint a kijelzőn. `/api/config`: `rtExpiresAt`, `reloginDays` (null = ismeretlen), `reloginExpired`. `[forrásból]`
-    (az admin-felületet a mérés során nem nyitottuk meg).
+    mint a kijelzőn. `/api/config`: `rtExpiresAt`, `reloginDays` (null = ismeretlen), `reloginExpired`. `[vason mérve]` — a
+    koordinátor az admin-jelszóval az `/api/config`-ról olvasta ki (.120), 2026-12-25: `reloginDays=28`,
+    `rtExpiresAt=1800619407`, `reloginExpired=false`.
 - A token-válaszból a `refresh_token_expires_in` mezőt is beolvassuk, és az abszolút lejáratot profilonként NVS-ben
   tároljuk (`c<N>rte`, egy `u32`); login- és refresh-úton is frissül. `[vason mérve]`
   - **Mérve (2026-12-25, CYD, a token-válasz kulcsai érték nélkül):** `token_type`, `access_token`, `expires_in`
