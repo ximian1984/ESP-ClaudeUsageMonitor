@@ -118,7 +118,7 @@ static OAuthTokens postToken(const String &bodyJson) {
   if (doc["refresh_token"].is<const char *>()) r.refresh = doc["refresh_token"].as<const char *>();
   if (doc["expires_in"].is<uint32_t>()) r.expiresIn = doc["expires_in"].as<uint32_t>();
   if (doc["scope"].is<const char *>()) r.scope = doc["scope"].as<const char *>();
-  // ⚠ [forrasbol] mezonev; a fenti OAUTH_DIAG_TOKEN_KEYS meres igazolja. Nem titok (egy elettartam masodpercben).
+  // Mezonev VASON MERVE (2026-12-25, OAUTH_DIAG_TOKEN_KEYS). Nem titok (egy elettartam masodpercben).
   if (doc["refresh_token_expires_in"].is<uint32_t>()) r.rtExpiresIn = doc["refresh_token_expires_in"].as<uint32_t>();
   Serial.printf("[oauth] token OK, expires_in=%u, refresh_token_expires_in=%u, rotalt refresh=%s\n", (unsigned)r.expiresIn,
                 (unsigned)r.rtExpiresIn, r.refresh.isEmpty() ? "nem" : "igen");

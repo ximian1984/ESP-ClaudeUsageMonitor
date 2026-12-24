@@ -16,24 +16,35 @@ hardveren még nem igazolt. A méréseket a belső tervdokumentáció részletez
 
 ### Hozzáadva
 - **A következő kötelező belépésig hátralévő napok** (RM-3196) a kijelzőn és a setup-oldalon, Claude OAuth profilnál.
-  A határidő a **refresh token lejárata** (nem az access tokené, azt az eszköz magától frissíti). `[forrásból]`
-  - Dongle: a jobb felső sarok eddigi két fázisa (IP, állapot) mellé harmadik: `RE-LOGIN 17d`. CYD: a láblécben az IP
-    és a profilszámláló között (állva egy sorral feljebb). Szín: ≤ 7 nap sárga, ≤ 2 nap vagy lejárt piros.
-    `[forrásból]` — a CYD elrendezése host-renderen ellenőrizve, a vason még nem.
+  A határidő a **refresh token lejárata** (nem az access tokené, azt az eszköz magától frissíti).
+  - **Mit jelent a szám:** valódi visszaszámlálás a következő interaktív belépésig. A refresh token lejárata **fix
+    ablak**: a token-frissítés nem tolja ki, csak az *Authenticate* (újrabelépés) állítja vissza. `[vason mérve]`
+  - Dongle: a jobb felső sarok eddigi két fázisa (IP, állapot) mellé harmadik: `RE-LOGIN 17d` (projektgazda,
+    2026-12-24). CYD: a láblécben az IP és a profilszámláló között (állva egy sorral feljebb). Szín: ≤ 7 nap sárga,
+    ≤ 2 nap vagy lejárt piros. CYD: `[vason mérve]` (a firmware fut és számol; az elrendezés host-renderen
+    ellenőrizve). Dongle: `[forrásból]` — a dongle-on nem futott.
   - Pontos idő (NTP) nélkül vagy ismeretlen lejáratnál `RE-LOGIN ?` szürkén — nem írunk ki kitalált számot, és 0-t sem.
     24 órán belül `0d`, lejártan `RE-LOGIN NOW`. A napok lefelé kerekítve (17,9 nap = 17).
   - Setup-oldal: a profil-táblában `re-login in 17 d (dátum)`; a napokat az eszköz órája számolja, így ugyanaz a szám,
-    mint a kijelzőn. `/api/config`: `rtExpiresAt`, `reloginDays` (null = ismeretlen), `reloginExpired`.
+    mint a kijelzőn. `/api/config`: `rtExpiresAt`, `reloginDays` (null = ismeretlen), `reloginExpired`. `[forrásból]`
+    (az admin-felületet a mérés során nem nyitottuk meg).
 - A token-válaszból a `refresh_token_expires_in` mezőt is beolvassuk, és az abszolút lejáratot profilonként NVS-ben
-  tároljuk (`c<N>rte`, egy `u32`); login- és refresh-úton is frissül. **A mezőnév `[forrásból]`**, a vason még mérendő.
-  A régebbi firmware-rel belépett profilnál a lejárat a következő frissítésig ismeretlen (`?`).
-- Egyszeri mérő-napló: `OAUTH_DIAG_TOKEN_KEYS=1` build-flaggel a token-válasz **kulcsait** és típusát írja ki,
-  értékek nélkül (csak a nem titkos egész mezők értéke látszik). Alapból ki van kapcsolva.
+  tároljuk (`c<N>rte`, egy `u32`); login- és refresh-úton is frissül. `[vason mérve]`
+  - **Mérve (2026-12-25, CYD, a token-válasz kulcsai érték nélkül):** `token_type`, `access_token`, `expires_in`
+    (28800), `refresh_token`, `scope`, `token_uuid`, **`refresh_token_expires_in`** (belépéskor **2 463 657 s ≈ 28,5
+    nap**), `organization`, `account`. A refresh token minden frissítéskor rotálódik.
+  - **Gördülés mérve:** két egymás utáni frissítés között ~217 s telt el; a válasz hátralévő értéke pontosan ennyivel
+    fogyott (2 463 613 → 2 463 396), az abszolút lejárat +1 s-ot mozdult (mérési zaj). → **fix ablak.**
+  - A régebbi firmware-rel belépett profilnál a lejárat a következő frissítésig ismeretlen (`?`).
+- Egyszeri mérő-build: `OAUTH_DIAG_TOKEN_KEYS=1` build-flaggel a token-válasz **kulcsait** és típusát írja ki,
+  értékek nélkül (csak a nem titkos egész mezők értéke látszik), és bootonként egy kikényszerített frissítést végez
+  (a gördülés-méréshez). Alapból ki van kapcsolva; a kiadási buildben egyik sincs benne.
+- Napló minden frissítés után: `[oauth] profil N refresh-lejarat: elotte X, most Y, kulonbseg D s (...)`; ±60 s-on
+  belül `valtozatlan (fix ablak)`. ⛔ Mérve: tűréssáv nélkül az 1 s-os zaj `ELORE CSUSZOTT`-nak látszott.
 
-### Nyitott kérdés (mérendő)
-- **Gördülés:** a refresh token lejárata minden sikeres frissítéskor előre csúszik, vagy fix ablak, amit csak az
-  interaktív belépés állít vissza? Ettől függ, mit jelent a szám. A napló minden refresh után kiírja:
-  `[oauth] profil N refresh-lejarat: elotte X, most Y (ELORE CSUSZOTT | valtozatlan | ...)`. `[forrásból]`
+### Mérve
+- Az eszköz tárolt (2026-09-21-i NVS-másolatból származó) refresh tokenjét a szerver `400 invalid_grant`-tal
+  elutasította; a projektgazda újrabelépése után minden frissítés sikeres.
 
 ---
 

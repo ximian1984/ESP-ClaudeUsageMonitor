@@ -16,7 +16,8 @@ struct OAuthTokens {
   uint32_t expiresIn = 0;   // masodperc
   // A REFRESH token elettartama masodpercben (0 = a valasz nem adta). Ez a kotelezo ujra-belepes hatarideje
   // (a Claude Code ugyanebbol a valaszbol szamolja a claudeAiOauth.refreshTokenExpiresAt-et).
-  // ⚠ [forrasbol] a mezonev ("refresh_token_expires_in") es az, hogy refreshkor elore csuszik-e: [vason merendo].
+  // VASON MERVE (2026-12-25, CYD): a mezo "refresh_token_expires_in" (egesz, s; belepeskor 2463657 = ~28,5 nap), es
+  // FIX ablak: refreshkor nem csuszik elore, a hatralevo ertek az eltelt idovel fogy. Csak az interaktiv belepes allitja.
   uint32_t rtExpiresIn = 0;
   String scope;
   String error;      // hibaszoveg (naplohoz/kijelzohoz; titkot nem tartalmaz)

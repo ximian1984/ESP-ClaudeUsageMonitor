@@ -102,10 +102,15 @@ static FetchError ensureProviderToken(int idx, const ClaudeProfile &c, String &o
 
 // GORDULES-meres (RM-3196): csuszik-e a refresh token lejarata minden frissiteskor, vagy fix ablak? Ket egymas utani
 // refresh soranak osszevetese donti el. Nem titok: ket idopont. A "regi" = a profil eddigi erteke (0 = ismeretlen).
+// ⭐ VASON MERVE (2026-12-25, CYD): FIX ablak — ket refresh kozott ~217 s telt el, az abszolut lejarat +1 s-ot mozdult
+// (a now + expires_in kerekitesi/keses-zaja; a valaszban a hatralevo elettartam pont ennyivel fogyott). Ezert +-60 s-on
+// belul "valtozatlan", kulonben a zaj "ELORE CSUSZOTT"-nak latszana (ez tortent az elso merokorben).
+static const long RELOGIN_JITTER_S = 60;
 static void logRelogin(int idx, uint32_t prevRte, uint32_t newRte) {
-  Serial.printf("[oauth] profil %d refresh-lejarat: elotte %lu, most %lu (%s)\n", idx, (unsigned long)prevRte,
-                (unsigned long)newRte, !newRte ? "a valasz nem adta" : !prevRte ? "elso ertek" :
-                newRte > prevRte ? "ELORE CSUSZOTT" : newRte == prevRte ? "valtozatlan" : "korabbra kerult");
+  long d = (long)newRte - (long)prevRte;
+  Serial.printf("[oauth] profil %d refresh-lejarat: elotte %lu, most %lu, kulonbseg %ld s (%s)\n", idx,
+                (unsigned long)prevRte, (unsigned long)newRte, d, !newRte ? "a valasz nem adta" : !prevRte ? "elso ertek" :
+                d > RELOGIN_JITTER_S ? "ELORE CSUSZOTT" : d < -RELOGIN_JITTER_S ? "korabbra kerult" : "valtozatlan (fix ablak)");
 }
 
 static FetchError ensureOAuthToken(int idx, const ClaudeProfile &c, String &outAccess) {
@@ -117,6 +122,16 @@ static FetchError ensureOAuthToken(int idx, const ClaudeProfile &c, String &outA
   bool haveAccess = c.auth[0] != '\0';
   bool haveRefresh = c.refresh[0] != '\0';
   bool expiring = c.expiresAt != 0 && nowEpoch + OAUTH_REFRESH_MARGIN_S >= (time_t)c.expiresAt;
+#if OAUTH_DIAG_TOKEN_KEYS
+  // EGYSZERI MERES (RM-3196, csak a diag-buildben): bootonkent egy kikenyszeritett refresh, hogy ket ujrainditas ket
+  // "refresh-lejarat" sort adjon (a GORDULES-meres). A kiadasi buildben nincs ilyen.
+  static bool diagRefreshed[MAX_CLAUDE_PROFILES] = {};
+  if (haveRefresh && idx >= 0 && idx < MAX_CLAUDE_PROFILES && !diagRefreshed[idx]) {
+    diagRefreshed[idx] = true;
+    expiring = true;
+    Serial.printf("[oauth-diag] profil %d: meres-refresh (bootonkent egyszer)\n", idx);
+  }
+#endif
 
   if (haveAccess && !expiring) return FetchError::None;  // van ervenyes access token
   if (!haveRefresh) return haveAccess ? FetchError::None : FetchError::NotConfigured;
