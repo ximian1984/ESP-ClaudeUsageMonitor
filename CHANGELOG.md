@@ -22,7 +22,9 @@ hardveren még nem igazolt. A méréseket a belső tervdokumentáció részletez
   - Dongle: a jobb felső sarok eddigi két fázisa (IP, állapot) mellé harmadik: `RE-LOGIN 17d` (projektgazda,
     2026-12-24). CYD: a láblécben az IP és a profilszámláló között (állva egy sorral feljebb). Szín: ≤ 7 nap sárga,
     ≤ 2 nap vagy lejárt piros. CYD: `[vason mérve]` — a koordinátor az admin-jelszóval az `/api/screen`-ről
-    olvasta ki (.120), 2026-12-25: a kijelzőn `RE-LOGIN 28d`. Dongle (T-Dongle-S3): `[forrásból]` — azon a lapon nem futott.
+    olvasta ki (.120), 2026-12-25: a kijelzőn `RE-LOGIN 28d`. Dongle (T-Dongle-S3): `[forrásból]` — azon a lapon nem futott,
+    és a dongle 160x80-as útjához nincs host-renderer. A `t-dongle-s3` kiadási build elkészült és fordul (diag nélkül,
+    0 `oauth-diag` sztring), 2026-12-25; a dongle-on futás `[forrásból]`.
   - Pontos idő (NTP) nélkül vagy ismeretlen lejáratnál `RE-LOGIN ?` szürkén — nem írunk ki kitalált számot, és 0-t sem.
     24 órán belül `0d`, lejártan `RE-LOGIN NOW`. A napok lefelé kerekítve (17,9 nap = 17).
   - Setup-oldal: a profil-táblában `re-login in 17 d (dátum)`; a napokat az eszköz órája számolja, így ugyanaz a szám,
